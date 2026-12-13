@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Saytni boshqarish</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#f7f5ef;color:#14213d;max-width:640px;margin:auto;padding:16px 16px 100px;line-height:1.5}
+fieldset{background:#fff;border:1px solid #e9e4d6;border-radius:12px;margin:0 0 16px;padding:16px}
+legend{font-weight:800;padding:0 6px}
+label{display:block;margin-bottom:10px;font-size:.9rem;font-weight:600}
+input,textarea{display:block;width:100%;font:inherit;padding:9px;border:1px solid #bbb5a4;border-radius:8px}
+input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+.row{border-bottom:2px dashed #e9e4d6;margin-bottom:14px;padding-bottom:12px}
+button{font:inherit;font-weight:700;padding:8px 14px;border-radius:8px;border:2px solid #14213d;background:#fff;color:#14213d;cursor:pointer}
+.save:disabled{opacity:.55}
+.save{position:fixed;left:16px;right:16px;bottom:16px;max-width:608px;margin:auto;background:#e8590c;border:0;color:#fff;padding:14px}
+#form[inert]{opacity:.45}
+</style>
+</head>
+<body>
+<h1>Saytni boshqarish</h1>
+<p>Avval ulaning, keyin o'zgartiring va <b>Saqlash</b>ni bosing.</p>
+<fieldset><legend>Kirish</legend>
+<label>GitHub foydalanuvchi nomi<input id="owner" autocomplete="off"></label>
+<label>Repozitoriy nomi<input id="repo" autocomplete="off"></label>
+<label>Maxfiy kalit (token)<input id="token" type="password" autocomplete="off"></label>
+<label><input type="checkbox" id="remember">Shu qurilmada eslab qolinsin (faqat o'zingizniki bo'lsa)</label>
+<button id="connect">Ulanish</button>
+<p id="status" role="status"></p>
+</fieldset>
+<div id="form"></div>
+<button class="save" id="save" disabled>Saqlash</button>
+<script src="data.js"></script>
+<script>
+const NOM = {nom:"Nomi",tavsif:"Qisqa tavsif",telefon:"Telefon",manzil:"Manzil",telegram:"Telegram niki",instagram:"Instagram niki",paket:"Ikkala kurs narxi",narx:"Narxi",kurs:"Kurs",kunlar:"Kunlar",vaqt:"Vaqt",ism:"Ism",fan:"Fan",ball:"Ball",natija:"Natija",savol:"Savol",javob:"Javob"};
+const BOLIM = {kurslar:"Kurslar va narxlar",jadval:"Dars jadvali",ustozlar:"Ustozlar",reyting:"O'quvchilar reytingi",bitiruvchilar:"Bitiruvchilar",savollar:"Savol-javob"};
+const BOSH = {kurslar:["nom","tavsif","narx"],jadval:["kurs","kunlar","vaqt"],ustozlar:["ism","fan"],reyting:["ism","kurs","ball"],bitiruvchilar:["ism","kurs","natija"],savollar:["savol","javob"]};
+let data = JSON.parse(JSON.stringify(SAYT));
+let changed = false;
+const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+function field(obj, key) {
+  const l = el("label", NOM[key]), i = el("input");
+  i.value = obj[key] ?? "";
+  if (key === "ball") i.type = "number";
+  i.oninput = () => { obj[key] = i.value.trim(); changed = true; };
+  l.append(i);
+  return l;
+}
+function group(title) { const f = el("fieldset"); f.append(el("legend", title)); return f; }
+function draw() {
+  const root = document.getElementById("form");
+  root.replaceChildren();
+  root.inert = !window.ulandi;
+  const main = group("Asosiy ma'lumotlar");
+  ["nom","tavsif","telefon","manzil","telegram","instagram","paket"].forEach(k => main.append(field(data, k)));
+  const l = el("label"), c = el("input");
+  c.type = "checkbox"; c.checked = data.namuna;
+  c.onchange = () => { data.namuna = c.checked; changed = true; };
+  l.append(c, "\"Namuna\" yozuvlari ko'rinsin (haqiqiy ma'lumot kiritgach, belgini olib tashlang)");
+  main.append(l);
+  root.append(main);
+  for (const key in BOLIM) {
+    const f = group(BOLIM[key]);
+    data[key].forEach((item, n) => {
+      const row = el("div"); row.className = "row";
+      BOSH[key].forEach(k => row.append(field(item, k)));
+      const del = el("button", "O'chirish");
+      del.onclick = () => { if (confirm("Shu qator o'chirilsinmi?")) { data[key].splice(n, 1); changed = true; draw(); } };
+      row.append(del);
+      f.append(row);
+    });
+    const add = el("button", "+ Qo'shish");
+    add.onclick = () => { data[key].push(Object.fromEntries(BOSH[key].map(k => [k, ""]))); changed = true; draw(); };
+    f.append(add);
+    root.append(f);
+  }
+}
+draw();
+const $ = id => document.getElementById(id);
+const say = t => { $("status").textContent = t; };
+let sha = null;
+try { Object.entries(JSON.parse(localStorage.getItem("admin") || "{}")).forEach(([k, v]) => { $(k).value = v; $("remember").checked = true; }); } catch {}
+if (location.hostname.endsWith(".github.io")) {
+  $("owner").value ||= location.hostname.split(".")[0];
+  const first = location.pathname.split("/")[1];
+  $("repo").value ||= first && !first.endsWith(".html") ? first : location.hostname;
+}
+async function api(options) {
+  const url = `https://api.github.com/repos/${encodeURIComponent($("owner").value.trim())}/${encodeURIComponent($("repo").value.trim())}/contents/data.js`;
+  const r = await fetch(url, {cache: "no-store", ...options, headers: {Authorization: "Bearer " + $("token").value.trim(), Accept: "application/vnd.github+json"}});
+  if (!r.ok) throw new Error({401: "Kalit noto'g'ri yoki muddati tugagan.", 403: "Kalitda yozish ruxsati yo'q.", 404: "Repozitoriy yoki data.js topilmadi.", 409: "Ma'lumot boshqa joyda o'zgargan. Sahifani yangilab, qayta ulaning."}[r.status] || "Xatolik: " + r.status);
+  return r.json();
+}
+$("connect").onclick = async () => {
+  if (changed && !confirm("Saqlanmagan o'zgarishlar yo'qoladi. Davom etilsinmi?")) return;
+  say("Ulanmoqda...");
+  try {
+    const file = await api();
+    const text = new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g, "")), c => c.charCodeAt(0)));
+    data = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    sha = file.sha; changed = false; window.ulandi = true; draw(); $("save").disabled = false;
+    try {
+      if ($("remember").checked) localStorage.setItem("admin", JSON.stringify({owner: $("owner").value, repo: $("repo").value, token: $("token").value}));
+      else localStorage.removeItem("admin");
+    } catch {}
+    say("Ulandi. O'zgartirib, Saqlash tugmasini bosing.");
+  } catch (e) { say(e.message); }
+};
+$("save").onclick = async () => {
+  const out = {...data, telegram: data.telegram.replace(/^@/, ""), instagram: data.instagram.replace(/^@/, "")};
+  const bytes = new TextEncoder().encode("const SAYT = " + JSON.stringify(out, null, 2) + ";\n");
+  $("save").disabled = true; say("Saqlanmoqda...");
+  try {
+    const r = await api({method: "PUT", body: JSON.stringify({message: "Sayt ma'lumotlari yangilandi", content: btoa(String.fromCharCode(...bytes)), sha})});
+    sha = r.content.sha; changed = false;
+    say("Saqlandi. Saytda 1-2 daqiqada ko'rinadi.");
+    alert("Saqlandi. Saytda 1-2 daqiqada ko'rinadi.");
+  } catch (e) { say(e.message); alert(e.message); }
+  $("save").disabled = false;
+};
+window.onbeforeunload = () => changed ? true : undefined;
+</script>
+</body>
+</html>
