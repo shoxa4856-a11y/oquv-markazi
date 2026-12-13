@@ -52,7 +52,7 @@
     if (ovoz.getAttribute("aria-pressed") !== "true" || !window.speechSynthesis) return;
     speechSynthesis.cancel();
     const lang = til.value.slice(0, 2);
-    const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang));
+   const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang)) || (lang === "uz" ? speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith("tr")) : null);
     if (!voice) { yoz("Qurilmangizda bu til uchun ovoz yo'q, javob faqat yozma ko'rinadi."); return; }
     const u = new SpeechSynthesisUtterance(matn); u.voice = voice; u.lang = voice.lang;
     speechSynthesis.speak(u);
