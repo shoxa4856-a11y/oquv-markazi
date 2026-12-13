@@ -25,7 +25,7 @@
   const mic = el("button", {type: "button", textContent: "🎤", ariaLabel: "Gapirish"});
   const form = el("form", {}, mic, input, el("button", {textContent: "➤", ariaLabel: "Yuborish"}));
   const panel = el("div", {id: "ai", hidden: true},
-    el("div", {className: "head"}, "AI yordamchi", el("small", {textContent: url ? "Bu sun'iy intellekt, xato qilishi mumkin. Shaxsiy ma'lumot yozmang." : "Oddiy rejim: faqat markaz haqidagi savollarga javob beradi."})),
+    el("div", {className: "head"}, "Yordamchi", el("small", {textContent: url ? "Bu sun'iy intellekt, xato qilishi mumkin. Shaxsiy ma'lumot yozmang." : "Oddiy rejim: faqat markaz haqidagi savollarga javob beradi."})),
     el("div", {className: "opts"}, ...(url ? [rejim] : []), til, ovoz), log, form);
   const btn = el("button", {id: "aiBtn", textContent: "💬 Yordamchi"});
   btn.onclick = () => { panel.hidden = !panel.hidden; if (!panel.hidden) input.focus(); else window.speechSynthesis?.cancel(); };
